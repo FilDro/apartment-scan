@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Apartment 3D Scan</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0d0d0d;
+      color: #eee;
+      overflow: hidden;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    #header {
+      z-index: 10;
+      background: linear-gradient(180deg, #1a1a1a 0%, transparent 100%);
+      padding: 16px 20px;
+      padding-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+    }
+    #header h1 {
+      font-size: 16px;
+      font-weight: 600;
+      opacity: 0.5;
+      letter-spacing: 0.5px;
+    }
+    #scan-title {
+      font-size: 13px;
+      opacity: 0.3;
+      margin-top: 2px;
+    }
+    #scan-selector {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+    }
+    #scan-selector button {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #aaa;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 500;
+    }
+    #scan-selector button:hover {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+    }
+    #scan-selector button.active {
+      background: rgba(100, 180, 255, 0.15);
+      border-color: rgba(100, 180, 255, 0.3);
+      color: #8bc4ff;
+    }
+    #model-container {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      --progress-bar-color: rgba(100, 180, 255, 0.5);
+      --progress-container-color: transparent;
+      background: #0d0d0d;
+    }
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      opacity: 0.5;
+      font-size: 14px;
+    }
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2px solid rgba(255,255,255,0.1);
+      border-top: 2px solid rgba(255,255,255,0.5);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    model-viewer[loaded] ~ #loading { display: none; }
+    #controls-hint {
+      position: absolute;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      opacity: 0.2;
+      letter-spacing: 1px;
+    }
+    #ar-button {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #888;
+      padding: 8px 20px;
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: none;
+    }
+    #ar-button:hover {
+      background: rgba(255,255,255,0.12);
+      color: #eee;
+    }
+  </style>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js"></script>
+</head>
+<body>
+  <div id="header">
+    <div>
+      <div id="scan-title">Polycam 3D Scan</div>
+    </div>
+    <div id="scan-selector">
+      <button class="active" data-scan="0">Scan 1</button>
+      <button data-scan="1">Scan 2</button>
+    </div>
+  </div>
+
+  <div id="model-container">
+    <model-viewer
+      id="model"
+      src="scan1.glb"
+      alt="3D scan of apartment"
+      camera-controls
+      auto-rotate
+      rotation-per-second="30deg"
+      shadow-intensity="0"
+      exposure="0.8"
+      min-camera-orbit="auto auto 0.5m"
+      max-camera-orbit="auto auto 50m"
+      environment-image="neutral"
+    ></model-viewer>
+    <div id="loading">
+      <div class="spinner"></div>
+      Loading...
+    </div>
+  </div>
+
+  <div id="controls-hint">DRAG TO ROTATE · SCROLL TO ZOOM</div>
+  <button id="ar-button">📱 View in AR</button>
+
+  <script>
+    const viewer = document.getElementById('model');
+    const loading = document.getElementById('loading');
+    const arBtn = document.getElementById('ar-button');
+    const scans = ['scan1.glb', 'scan2.glb'];
+    const titles = ['Scan 1', 'Scan 2'];
+    let currentScan = 0;
+
+    // Check AR support
+    if (viewer.canActivateAR) {
+      arBtn.style.display = 'block';
+      arBtn.addEventListener('click', () => viewer.activateAR());
+    }
+
+    // Loading state
+    viewer.addEventListener('load', () => {
+      loading.remove();
+    });
+
+    // Scan switching
+    document.querySelectorAll('[data-scan]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.scan);
+        if (idx === currentScan) return;
+
+        document.querySelectorAll('[data-scan]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        currentScan = idx;
+        viewer.src = scans[idx];
+        document.getElementById('scan-title').textContent = titles[idx];
+      });
+    });
+
+    // Orientation lock hint on mobile
+    if (window.innerWidth < 768) {
+      document.getElementById('controls-hint').textContent = 'DRAG TO ROTATE · PINCH TO ZOOM';
+    }
+  </script>
+</body>
+</html>
